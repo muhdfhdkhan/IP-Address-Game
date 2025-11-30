@@ -1,0 +1,372 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>IP Address Learning Game</title>
+  <style>
+    :root{--bg:#0f1724;--card:#0b1220;--accent:#06b6d4;--muted:#94a3b8;--glass: rgba(255,255,255,0.03)}
+    *{box-sizing:border-box;font-family:Inter,ui-sans-serif,system-ui,-apple-system,'Segoe UI',Roboto,'Helvetica Neue',Arial}
+    body{margin:0;background:linear-gradient(180deg,#071029 0%, #081226 60%);color:#e6eef6;min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px}
+    .app{width:100%;max-width:980px;background:linear-gradient(180deg, rgba(255,255,255,0.02), transparent);border-radius:12px;padding:18px;box-shadow:0 10px 30px rgba(2,6,23,0.7);}
+    header{display:flex;gap:12px;align-items:center}
+    .logo{width:68px;height:68px;border-radius:12px;background:linear-gradient(135deg,var(--accent),#7c3aed);display:flex;align-items:center;justify-content:center;font-weight:700}
+    h1{margin:0;font-size:20px}
+    p.lead{margin:6px 0 16px;color:var(--muted)}
+    .grid{display:grid;grid-template-columns:320px 1fr;gap:18px}
+    .card{background:var(--card);padding:14px;border-radius:10px;box-shadow:inset 0 1px 0 rgba(255,255,255,0.02)}
+    .mode{display:flex;gap:8px;flex-wrap:wrap}
+    button.btn{background:var(--glass);border:1px solid rgba(255,255,255,0.03);padding:10px 12px;border-radius:8px;color:inherit;cursor:pointer}
+    button.primary{background:linear-gradient(90deg,var(--accent),#7c3aed);border:none;color:#041022}
+    .big{font-size:20px}
+    .center{text-align:center}
+    .ip-display{font-family:monospace;font-size:28px;background:rgba(255,255,255,0.02);padding:10px;border-radius:8px;margin-bottom:8px}
+    .small{font-size:13px;color:var(--muted)}
+    .answer-area{display:flex;gap:8px;flex-wrap:wrap}
+    .result{margin-top:12px;padding:10px;border-radius:8px}
+    .correct{background:rgba(16,185,129,0.12);color:#a7f3d0}
+    .wrong{background:rgba(249,115,22,0.12);color:#ffd6b0}
+    .explain{margin-top:10px;font-size:13px;color:var(--muted);background:rgba(255,255,255,0.01);padding:8px;border-radius:6px}
+    .stat{display:flex;gap:12px;flex-wrap:wrap;margin-top:8px}
+    input[type="text"], select{padding:8px;border-radius:8px;border:1px solid rgba(255,255,255,0.04);background:transparent;color:inherit}
+    footer{margin-top:12px;color:var(--muted);font-size:13px}
+    @media(max-width:800px){.grid{grid-template-columns:1fr}} 
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header>
+      <div class="logo">IP</div>
+      <div>
+        <h1>IP Address Learning Game</h1>
+        <p class="lead">Practice IPv4 classes, calculate network & broadcast addresses, and learn first/last host addresses — all in a playful quiz.</p>
+      </div>
+    </header>
+
+    <div class="grid" style="margin-top:12px">
+      <div class="card">
+        <h3>Modes</h3>
+        <div class="mode" style="margin-top:8px">
+          <button class="btn" id="mode-class">Class Quiz</button>
+          <button class="btn" id="mode-net">Network/Broadcast Quiz</button>
+          <button class="btn" id="mode-practice">Practice Mode (freeform)</button>
+        </div>
+
+        <hr style="margin:10px 0;border-color:rgba(255,255,255,0.03)">
+
+        <div>
+          <label class="small">Difficulty</label>
+          <div style="margin-top:8px;display:flex;gap:8px;align-items:center">
+            <select id="difficulty">
+              <option value="easy">Easy (A/B/C only)</option>
+              <option value="medium">Medium (include loopback, reserved)</option>
+              <option value="hard">Hard (include D/E and tricky networks)</option>
+            </select>
+            <button class="btn" id="new-question">New</button>
+            <button class="btn" id="show-answer">Show Answer</button>
+          </div>
+        </div>
+
+        <div style="margin-top:10px">
+          <label class="small">Score</label>
+          <div class="stat">
+            <div class="card" style="padding:8px">Correct: <strong id="score-c">0</strong></div>
+            <div class="card" style="padding:8px">Wrong: <strong id="score-w">0</strong></div>
+            <div class="card" style="padding:8px">Streak: <strong id="streak">0</strong></div>
+          </div>
+        </div>
+
+        <footer>
+          Tip: Use "Show Answer" to reveal the correct network/broadcast and study the explanation.
+        </footer>
+      </div>
+
+      <div class="card">
+        <div class="center">
+          <div class="ip-display" id="ip-display">--.--.--.--</div>
+          <div class="small" id="ip-hint">Press "New" to generate a question</div>
+        </div>
+
+        <div id="game-area" style="margin-top:12px">
+          <!-- Class Quiz UI -->
+          <div id="class-quiz" style="display:none">
+            <div class="answer-area">
+              <button class="btn" data-choice="A">Class A</button>
+              <button class="btn" data-choice="B">Class B</button>
+              <button class="btn" data-choice="C">Class C</button>
+              <button class="btn" data-choice="D">Class D (Multicast)</button>
+              <button class="btn" data-choice="E">Class E (Reserved)</button>
+            </div>
+            <div id="class-result" class="result"></div>
+            <div id="class-explain" class="explain"></div>
+          </div>
+
+          <!-- Network/Broadcast Quiz UI -->
+          <div id="net-quiz" style="display:none">
+            <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+              <label class="small">Mask or Prefix</label>
+              <select id="mask-choice">
+                <option value="default">Use class default</option>
+                <option value="/8">/8</option>
+                <option value="/16">/16</option>
+                <option value="/24">/24</option>
+                <option value="/12">/12</option>
+                <option value="/20">/20</option>
+                <option value="/30">/30 (tiny network)</option>
+                <option value="/32">/32 (single host)</option>
+              </select>
+            </div>
+
+            <div style="margin-top:10px;display:grid;grid-template-columns:1fr 1fr;gap:8px">
+              <div>
+                <label class="small">Network address</label>
+                <input type="text" id="input-network" placeholder="e.g. 192.168.1.0">
+              </div>
+              <div>
+                <label class="small">Broadcast address</label>
+                <input type="text" id="input-broadcast" placeholder="e.g. 192.168.1.255">
+              </div>
+            </div>
+
+            <div style="margin-top:8px;display:flex;gap:8px">
+              <button class="btn" id="submit-net">Submit</button>
+              <button class="btn" id="hint-net">Hint</button>
+            </div>
+
+            <div id="net-result" class="result"></div>
+            <div id="net-explain" class="explain"></div>
+          </div>
+
+          <!-- Practice Mode -->
+          <div id="practice" style="display:none">
+            <p class="small">Practice mode lets you enter any IPv4 address and mask and compute network/broadcast/host range.</p>
+            <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+              <input type="text" id="practice-ip" placeholder="IP (e.g. 10.5.4.3)">
+              <select id="practice-mask">
+                <option value="/8">/8</option>
+                <option value="/12">/12</option>
+                <option value="/16">/16</option>
+                <option value="/20">/20</option>
+                <option value="/24">/24</option>
+                <option value="/30">/30</option>
+                <option value="/32">/32</option>
+              </select>
+              <button class="btn" id="practice-calc">Calculate</button>
+            </div>
+            <div id="practice-out" class="explain" style="margin-top:10px"></div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // Helper: ip <-> int conversions
+    function ipToInt(ip){
+      const parts = ip.trim().split('.').map(s=>Number(s));
+      if(parts.length!==4 || parts.some(p=>isNaN(p) || p<0 || p>255)) return null;
+      return ((parts[0]<<24)>>>0) + (parts[1]<<16) + (parts[2]<<8) + parts[3];
+    }
+    function intToIp(num){
+      num = num>>>0;
+      const a=(num>>>24)&0xFF;
+      const b=(num>>>16)&0xFF;
+      const c=(num>>>8)&0xFF;
+      const d=num&0xFF;
+      return [a,b,c,d].join('.');
+    }
+    function prefixToMask(prefix){
+      const n = Number(prefix.replace('/',''));
+      if(isNaN(n) || n<0 || n>32) return null;
+      const mask = n===0?0: (0xFFFFFFFF << (32-n))>>>0;
+      return intToIp(mask);
+    }
+    function maskToPrefix(mask){
+      const i = ipToInt(mask);
+      if(i===null) return null;
+      let count=0; for(let j=31;j>=0;j--){ if(i&(1<<j)) count++; else break; }
+      return '/'+count;
+    }
+
+    function networkBroadcastFrom(ipStr, prefix){
+      const ipInt = ipToInt(ipStr);
+      if(ipInt===null) return null;
+      const n = Number(prefix.replace('/',''));
+      const maskInt = n===0?0: (0xFFFFFFFF << (32-n))>>>0;
+      const net = (ipInt & maskInt)>>>0;
+      const bcast = (net | (~maskInt))>>>0;
+      return {network:intToIp(net), broadcast:intToIp(bcast), firstHost: (n===32? intToIp(net) : ( (net+1)>>>0 && intToIp((net+1)>>>0) )), lastHost: (n>=31? intToIp((bcast)>>>0) : intToIp((bcast-1)>>>0)) };
+    }
+
+    // Class detection
+    function detectClass(ip){
+      const i = ipToInt(ip);
+      if(i===null) return null;
+      const first = (i>>>24)&0xFF;
+      if(first>=1 && first<=126) return 'A';
+      if(first===127) return 'Loopback (127.x.x.x)';
+      if(first>=128 && first<=191) return 'B';
+      if(first>=192 && first<=223) return 'C';
+      if(first>=224 && first<=239) return 'D (Multicast)';
+      if(first>=240 && first<=254) return 'E (Reserved)';
+      return 'Special';
+    }
+
+    // UI wiring
+    const ipDisplay = document.getElementById('ip-display');
+    const ipHint = document.getElementById('ip-hint');
+    const modeClass = document.getElementById('mode-class');
+    const modeNet = document.getElementById('mode-net');
+    const modePractice = document.getElementById('mode-practice');
+    const classQuiz = document.getElementById('class-quiz');
+    const netQuiz = document.getElementById('net-quiz');
+    const practice = document.getElementById('practice');
+    const newQ = document.getElementById('new-question');
+    const showA = document.getElementById('show-answer');
+    const difficulty = document.getElementById('difficulty');
+    const maskChoice = document.getElementById('mask-choice');
+
+    let current = {};
+    let scoreCorrect=0, scoreWrong=0, streak=0;
+
+    function updateStats(){
+      document.getElementById('score-c').textContent = scoreCorrect;
+      document.getElementById('score-w').textContent = scoreWrong;
+      document.getElementById('streak').textContent = streak;
+    }
+
+    function pickRandomIp(difficultyLevel){
+      // Returns random IPv4 string according to difficulty
+      function r(min,max){ return Math.floor(Math.random()*(max-min+1))+min }
+      if(difficultyLevel==='easy'){
+        const cls = ['A','B','C'][Math.floor(Math.random()*3)];
+        if(cls==='A') return `${r(1,126)}.${r(0,255)}.${r(0,255)}.${r(1,254)}`;
+        if(cls==='B') return `${r(128,191)}.${r(0,255)}.${r(0,255)}.${r(1,254)}`;
+        return `${r(192,223)}.${r(0,255)}.${r(0,255)}.${r(1,254)}`;
+      } else if(difficultyLevel==='medium'){
+        const choice = r(1,8);
+        if(choice===1) return `127.${r(0,255)}.${r(0,255)}.${r(1,254)}`; // loopback
+        return pickRandomIp('easy');
+      } else { // hard
+        const pools = [ [1,126],[127,127],[128,191],[192,223],[224,239],[240,254] ];
+        const p = pools[r(0,pools.length-1)];
+        return `${r(p[0],p[1])}.${r(0,255)}.${r(0,255)}.${r(1,254)}`;
+      }
+    }
+
+    function setMode(mode){
+      classQuiz.style.display='none'; netQuiz.style.display='none'; practice.style.display='none';
+      if(mode==='class') classQuiz.style.display='block';
+      if(mode==='net') netQuiz.style.display='block';
+      if(mode==='practice') practice.style.display='block';
+    }
+
+    modeClass.addEventListener('click',()=>{ setMode('class'); current.mode='class'; newQuestion(); });
+    modeNet.addEventListener('click',()=>{ setMode('net'); current.mode='net'; newQuestion(); });
+    modePractice.addEventListener('click',()=>{ setMode('practice'); current.mode='practice'; ipDisplay.textContent='Practice mode'; ipHint.textContent='Enter an IP and pick a prefix then press Calculate'; });
+
+    function newQuestion(){
+      const diff = difficulty.value;
+      const ip = pickRandomIp(diff);
+      current.ip=ip; current.maskOverride=null; current.answered=false;
+      ipDisplay.textContent = ip;
+      ipHint.textContent = 'Identify the class or compute network/broadcast depending on mode.';
+      document.getElementById('class-result').innerHTML='';
+      document.getElementById('class-explain').innerHTML='';
+      document.getElementById('net-result').innerHTML='';
+      document.getElementById('net-explain').innerHTML='';
+      // set mask choice default
+      maskChoice.value='default';
+    }
+
+    newQ.addEventListener('click', newQuestion);
+
+    // Class answers
+    document.querySelectorAll('#class-quiz button[data-choice]').forEach(b=>{
+      b.addEventListener('click', ()=>{
+        if(!current.ip){ ipHint.textContent='Press New to generate a question'; return; }
+        const choice = b.getAttribute('data-choice');
+        const actual = detectClass(current.ip);
+        const resDiv = document.getElementById('class-result');
+        const expl = document.getElementById('class-explain');
+        if(actual.startsWith(choice)){
+          resDiv.className='result correct'; resDiv.textContent='Correct! It is class '+choice;
+          scoreCorrect++; streak++;
+        } else {
+          resDiv.className='result wrong'; resDiv.textContent=`Wrong — actual: ${actual}`;
+          expl.textContent = 'Explanation: Classes are determined by the first octet. For IPv4: A=1-126, B=128-191, C=192-223, D=224-239, E=240-254. 127.x.x.x is loopback.';
+          scoreWrong++; streak=0;
+        }
+        updateStats();
+      })
+    });
+
+    // Net quiz submit
+    document.getElementById('submit-net').addEventListener('click',()=>{
+      if(!current.ip){ ipHint.textContent='Press New to generate a question'; return; }
+      // determine prefix
+      let prefix = maskChoice.value;
+      if(prefix==='default'){
+        const cls = detectClass(current.ip);
+        if(cls==='A') prefix='/8'; else if(cls==='B') prefix='/16'; else if(cls==='C') prefix='/24'; else prefix='/24';
+      }
+      current.prefix = prefix;
+      const correct = networkBroadcastFrom(current.ip, prefix);
+      const userNet = document.getElementById('input-network').value.trim();
+      const userB = document.getElementById('input-broadcast').value.trim();
+      const res = document.getElementById('net-result');
+      const expl = document.getElementById('net-explain');
+      if(!correct){ res.className='result wrong'; res.textContent='Internal error computing addresses.'; return; }
+      const netOk = (ipToInt(userNet)===ipToInt(correct.network));
+      const bOk = (ipToInt(userB)===ipToInt(correct.broadcast));
+      if(netOk && bOk){ res.className='result correct'; res.textContent='Both network and broadcast are correct!'; scoreCorrect++; streak++; }
+      else if(netOk || bOk){ res.className='result wrong'; res.textContent=`Partially correct — ${netOk? 'Network OK.' : ''} ${bOk? 'Broadcast OK.' : ''}`; scoreWrong++; streak=0; }
+      else { res.className='result wrong'; res.textContent='Both answers incorrect.'; scoreWrong++; streak=0; }
+      expl.innerHTML = `<strong>Correct (prefix ${prefix}):</strong> Network: ${correct.network} — Broadcast: ${correct.broadcast}<br><strong>Host range:</strong> ${correct.firstHost} to ${correct.lastHost}`;
+      updateStats();
+    });
+
+    document.getElementById('hint-net').addEventListener('click',()=>{
+      if(!current.ip){ ipHint.textContent='Press New to generate a question'; return; }
+      let prefix = maskChoice.value;
+      if(prefix==='default'){
+        const cls = detectClass(current.ip);
+        if(cls==='A') prefix='/8'; else if(cls==='B') prefix='/16'; else if(cls==='C') prefix='/24'; else prefix='/24';
+      }
+      const mask = prefixToMask(prefix);
+      alert(`Hint: Using prefix ${prefix} the subnet mask is ${mask}. Apply bitwise AND between the IP and the mask to get the network address.`);
+    });
+
+    // Show answer
+    showA.addEventListener('click', ()=>{
+      if(!current.ip){ ipHint.textContent='Press New to generate a question'; return; }
+      const cls = detectClass(current.ip);
+      const prefix = 'default'===maskChoice.value ? (cls==='A'?'/8':cls==='B'?'/16':cls==='C'?'/24':'/24') : maskChoice.value;
+      const correct = networkBroadcastFrom(current.ip, prefix);
+      document.getElementById('class-result').className='result';
+      document.getElementById('class-result').textContent = `Detected: ${cls}`;
+      if(correct){
+        document.getElementById('net-result').className='result';
+        document.getElementById('net-result').textContent = `Network: ${correct.network} — Broadcast: ${correct.broadcast}`;
+        document.getElementById('net-explain').innerHTML = `<strong>Host range:</strong> ${correct.firstHost} to ${correct.lastHost}`;
+      }
+    });
+
+    // Practice calculator
+    document.getElementById('practice-calc').addEventListener('click',()=>{
+      const ip = document.getElementById('practice-ip').value.trim();
+      const prefix = document.getElementById('practice-mask').value;
+      const out = document.getElementById('practice-out');
+      if(ipToInt(ip)===null){ out.textContent='Enter a valid IPv4 address.'; return; }
+      const info = networkBroadcastFrom(ip, prefix);
+      if(!info){ out.textContent='Could not calculate. Check inputs.'; return; }
+      const cls = detectClass(ip);
+      out.innerHTML = `<strong>IP:</strong> ${ip} — Class: ${cls}<br><strong>Prefix:</strong> ${prefix} — Mask: ${prefixToMask(prefix)}<br><strong>Network:</strong> ${info.network}<br><strong>Broadcast:</strong> ${info.broadcast}<br><strong>Host range:</strong> ${info.firstHost} to ${info.lastHost}`;
+    });
+
+    // initialize
+    setMode('class'); current.mode='class'; newQuestion(); updateStats();
+  </script>
+</body>
+</html>
